@@ -126,14 +126,14 @@ describe('processFiles — entry point', () => {
     const outcome = await run([fileAt('app.js', 'x', 'text/javascript')]);
 
     expect(outcome.phase).toBe('error');
-    expect(outcome.status.title).toBe("Can't deploy this");
+    expect(outcome.status.title).toBe("Can't publish this");
     expect(outcome.status.details).toBe(
       "There's no index.html at the top of your site. It's the page visitors see first, so your site needs one. To publish a file on its own, like an image or a PDF, add a small index.html that links to it.",
     );
     expect(outcome.files.every((f) => f.status === FileValidationStatus.VALIDATION_FAILED)).toBe(
       true,
     );
-    expect(outcome.status.title).toBe("Can't deploy this");
+    expect(outcome.status.title).toBe("Can't publish this");
   });
 
   it('rejects index.html that is not at the root of a built site', async () => {
@@ -380,7 +380,7 @@ describe('processFiles — limit validation', () => {
     );
 
     expect(outcome.phase).toBe('error');
-    expect(outcome.status.title).toBe("Can't deploy this");
+    expect(outcome.status.title).toBe("Can't publish this");
     // One issue is the message itself, with no list beneath it.
     expect(outcome.status.details).toContain('big.txt');
     expect(outcome.status.errors).toBeUndefined();
@@ -406,7 +406,7 @@ describe('processFiles — limit validation', () => {
       files.map((f) => ({ name: f.name, size: f.size })),
       limits,
     );
-    expect(outcome.status.title).toBe("Can't deploy this");
+    expect(outcome.status.title).toBe("Can't publish this");
     expect(outcome.status.details).toBe('2 things to fix');
     expect(outcome.status.errors).toEqual(errors.map((e) => e.message));
     expect(outcome.status.errors).toEqual([
@@ -422,7 +422,7 @@ describe('processFiles — limit validation', () => {
       [fileAt('index.html', '<html>', 'text/html'), fileAt('a.txt', 'x'.repeat(60))],
       { ...PLATFORM_LIMITS, maxFileSize: 100, maxTotalSize: 64 },
     );
-    expect(outcome.status.title).toBe("Can't deploy this");
+    expect(outcome.status.title).toBe("Can't publish this");
     expect(outcome.status.details).toBe('Files add up to 66 Bytes. Maximum 64 Bytes allowed.');
     expect(outcome.status.errors).toBeUndefined();
   });
@@ -470,7 +470,7 @@ describe('processFiles — limit validation', () => {
   it('reports an empty input set as a validation failure', async () => {
     const outcome = await run([]);
     expect(outcome.phase).toBe('error');
-    expect(outcome.status.title).toBe("Can't deploy this");
+    expect(outcome.status.title).toBe("Can't publish this");
   });
 
   it('enforces the file-count cap', async () => {

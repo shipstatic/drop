@@ -91,7 +91,7 @@ describe('useDrop — processing a set', () => {
     expect(result.current.phase).toBe('error');
     expect(result.current.hasError).toBe(true);
     expect(result.current.isInteractive).toBe(false);
-    expect(result.current.status?.title).toBe("Can't deploy this");
+    expect(result.current.status?.title).toBe("Can't publish this");
   });
 
   it('is processing, and not interactive, while the run is in flight', async () => {
@@ -564,7 +564,7 @@ describe('useDrop — a dropped folder is a run from the drop', () => {
     });
     expect(result.current.phase).toBe('error');
     expect(result.current.status).toEqual({
-      title: "Can't deploy this",
+      title: "Can't publish this",
       details: 'The folder has no files.',
     });
     expect(result.current.files).toEqual([]);

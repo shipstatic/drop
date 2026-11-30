@@ -25,7 +25,7 @@ import { extractZipToFiles, isZipFile } from './zip';
  * `errors` beneath them are Ship's sentences, shown verbatim.
  */
 /** The drop was understood and the platform will not take it, an empty folder included. */
-export const CANT_DEPLOY = "Can't deploy this";
+export const CANT_DEPLOY = "Can't publish this";
 /** The drop could not be read or the platform could not be asked what it accepts. */
 export const COULDNT_PREPARE = "Couldn't prepare the files";
 

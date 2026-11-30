@@ -106,7 +106,7 @@ function test (see "Testing canon").
   run then has nothing left to say, and its outcome is dropped at the check.
 - **A drop carrying no files starts no run** and leaves the current selection
   alone. A dropped folder with nothing in it to read is the `error` phase
-  under the pipeline's own heading ("Can't deploy this", "The folder has no
+  under the pipeline's own heading ("Can't publish this", "The folder has no
   files."), since the pipeline is never asked about no files.
 - **`dataTransfer.files` is never read.** Every file arrives through its item,
   and a browser lists a dropped folder there as an entry that is not a file.
