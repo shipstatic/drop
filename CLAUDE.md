@@ -420,7 +420,7 @@ about the set (the count, the total, the home page) names no file. Warnings
 are listed the same way.
 
 Drop authors only the two headings an error outcome can carry, in plain
-words: `Can't deploy this` when the drop was understood and the platform will
+words: `Can't publish this` when the drop was understood and the platform will
 not take it (a refused file, a missing entry point, an empty folder, an empty
 input), and `Couldn't prepare the files` when the drop could not be read or
 the platform could not be asked what it accepts (`process.ts`, `CANT_DEPLOY` /
