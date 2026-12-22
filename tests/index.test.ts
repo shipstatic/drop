@@ -24,6 +24,7 @@ const INTERNAL = [
   'isZipFile',
   'normalizePath',
   'pageIn',
+  'pageInTextFile',
   'pasteIn',
   'setRelativePath',
   'stripCommonPrefix',

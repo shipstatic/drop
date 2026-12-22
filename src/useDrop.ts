@@ -13,7 +13,7 @@
  * </div>
  * ```
  */
-import type { Ship } from '@shipstatic/ship';
+import { isShipError, type Ship } from '@shipstatic/ship';
 import { FileValidationStatus, WEB_FILE_ACCEPT } from '@shipstatic/types';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { CANT_DEPLOY, COULDNT_PREPARE, processFiles as runPipeline } from './process';
@@ -99,6 +99,8 @@ export interface DropReturn {
   status: DropStatus | null;
   /** Whether the dropped files need server-side building before deployment */
   needsBuild: boolean;
+  /** Whether the failure wasn't the files': the platform couldn't be asked, so `retry()` is worth it */
+  canRetry: boolean;
 
   /** Props to spread on the dropzone element (drag & drop, optionally click) */
   getDropzoneProps: (options?: DropzonePropsOptions) => {
@@ -125,6 +127,8 @@ export interface DropReturn {
   paste: (source: PasteSource) => boolean;
   /** Process files directly (advanced — loses folder traversal) */
   processFiles: (files: File[]) => Promise<void>;
+  /** Run the same selection again, after a failure that wasn't the files' (`canRetry`) */
+  retry: () => void;
   /** Reset state and clear all files */
   reset: () => void;
 
@@ -141,6 +145,7 @@ interface DropState {
   sourceName: string;
   status: DropStatus | null;
   needsBuild: boolean;
+  canRetry: boolean;
 }
 
 const initialState: DropState = {
@@ -150,6 +155,7 @@ const initialState: DropState = {
   sourceName: '',
   status: null,
   needsBuild: false,
+  canRetry: false,
 };
 
 export function useDrop({ ship }: DropOptions): DropReturn {
@@ -166,6 +172,8 @@ export function useDrop({ ship }: DropOptions): DropReturn {
   // without that last one a retired run would finish over whatever the person
   // selected next.
   const runRef = useRef<AbortController | null>(null);
+  // The selection on screen, kept so it can be run again.
+  const selectionRef = useRef<Collect | null>(null);
   // One ref per picker: an <input> is either a folder picker or a file picker,
   // and toggling `webkitdirectory` on a live node to reuse a single element
   // would mean writing an attribute behind React's back.
@@ -195,6 +203,7 @@ export function useDrop({ ship }: DropOptions): DropReturn {
 
       const run = new AbortController();
       runRef.current = run;
+      selectionRef.current = collect;
       setState({
         ...initialState,
         phase: 'processing',
@@ -230,8 +239,8 @@ export function useDrop({ ship }: DropOptions): DropReturn {
         if (run.signal.aborted) return;
 
         setState({
+          ...initialState,
           phase: outcome.phase,
-          isDragging: false,
           files: outcome.files,
           sourceName: outcome.sourceName,
           status: outcome.status,
@@ -243,6 +252,8 @@ export function useDrop({ ship }: DropOptions): DropReturn {
         // the platform could not be asked what it accepts. Said in the error
         // state like any other failed preparation, in the client's own words;
         // a cancelled run's rejection is the cancel itself and says nothing.
+        // Only the client throws a ShipError, so that is how a failure that
+        // wasn't the files' is told: the same files can be tried again.
         if (run.signal.aborted) return;
         setState({
           ...initialState,
@@ -251,6 +262,7 @@ export function useDrop({ ship }: DropOptions): DropReturn {
             title: COULDNT_PREPARE,
             details: error instanceof Error ? error.message : String(error),
           },
+          canRetry: isShipError(error),
         });
       } finally {
         // Only its own slot: a run cancelled long ago must not free the guard
@@ -282,9 +294,14 @@ export function useDrop({ ship }: DropOptions): DropReturn {
     [prepare],
   );
 
+  const retry = useCallback(() => {
+    if (selectionRef.current) void prepare(selectionRef.current);
+  }, [prepare]);
+
   const reset = useCallback(() => {
     runRef.current?.abort();
     runRef.current = null;
+    selectionRef.current = null;
     setState(initialState);
   }, []);
 
@@ -372,6 +389,7 @@ export function useDrop({ ship }: DropOptions): DropReturn {
     sourceName: state.sourceName,
     status: state.status,
     needsBuild: state.needsBuild,
+    canRetry: state.canRetry,
 
     getDropzoneProps,
     getInputProps,
@@ -379,6 +397,7 @@ export function useDrop({ ship }: DropOptions): DropReturn {
     open,
     paste,
     processFiles,
+    retry,
     reset,
 
     validFiles,

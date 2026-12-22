@@ -1,4 +1,4 @@
-import type { Ship } from '@shipstatic/ship';
+import { type Ship, ShipError } from '@shipstatic/ship';
 import { FileValidationStatus } from '@shipstatic/types';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import {
   builtSite,
   dataTransferItem,
   dropEvent,
+  file,
   fileAt,
   fileEntry,
   GENEROUS_LIMITS,
@@ -348,12 +349,12 @@ describe('useDrop — a run’s lifetime', () => {
   it('says so when the limits cannot be read, and is ready to try again', async () => {
     const getLimits = vi
       .fn()
-      .mockRejectedValueOnce(new Error('Network error. Check your connection.'))
+      .mockRejectedValueOnce(ShipError.network('Network error. Check your connection.'))
       .mockResolvedValue(GENEROUS_LIMITS);
     const { result } = setup({ ship: { getLimits } as never });
 
     await act(async () => {
-      await result.current.processFiles(builtSite());
+      await result.current.processFiles(builtSite('kept'));
     });
 
     // Never left on "Processing...": the failure is the state.
@@ -363,11 +364,39 @@ describe('useDrop — a run’s lifetime', () => {
       details: 'Network error. Check your connection.',
     });
 
-    await act(async () => {
-      await result.current.processFiles(builtSite('retry'));
-    });
+    // The files were never the problem, so they are still there to try.
+    expect(result.current.canRetry).toBe(true);
+    await act(async () => result.current.retry());
     expect(result.current.phase).toBe('ready');
-    expect(result.current.sourceName).toBe('retry');
+    expect(result.current.sourceName).toBe('kept');
+    expect(result.current.canRetry).toBe(false);
+  });
+
+  it('offers no retry for files that were refused or could not be read', async () => {
+    const { result } = setup();
+    await act(async () => {
+      await result.current.processFiles([file('style.css', 'p{}')]);
+    });
+    expect(result.current.phase).toBe('error');
+    expect(result.current.canRetry).toBe(false);
+
+    await act(async () => {
+      await result.current
+        .getDropzoneProps()
+        .onDrop(dropEvent({ items: [dataTransferItem({ asFile: null })] }));
+    });
+    expect(result.current.status?.title).toBe("Couldn't prepare the files");
+    expect(result.current.canRetry).toBe(false);
+  });
+
+  it('has nothing to retry after a reset', async () => {
+    const { result } = setup();
+    await act(async () => {
+      await result.current.processFiles(builtSite());
+    });
+    act(() => result.current.reset());
+    await act(async () => result.current.retry());
+    expect(result.current.phase).toBe('idle');
   });
 
   it('a cancelled run never replaces the selection made after it', async () => {

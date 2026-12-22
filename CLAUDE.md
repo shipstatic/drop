@@ -172,11 +172,16 @@ nothing to ask them and nothing for them to fix.
 | Several pages, none of them `index.html` | Refused: which one is the home page is the person's to say |
 | One page inside a folder, with files outside it | Refused: moving it would break its links to its neighbours |
 | A project to be built | Never renamed: the build makes the pages |
+| One text file that holds a page (`index.html.txt`, an AI tool's answer saved as text) | The page, as `index.html` |
+| A text file beside other files, or one that holds no page | As it is |
 
 - **It is drop's own rule, the one thing drop decides about a site that Ship
   does not.** It belongs to people choosing files in a browser. The SDK, the
   CLI and the API refuse a site with no `index.html` and say how to fix it,
   which whoever writes the call can do. Don't move the rule into Ship.
+- **A text file is read by `pageIn`, as a paste is** (`page.ts`), and only
+  when it is the whole selection: Windows adds a `.txt` it doesn't show, so
+  the person believes they chose an HTML file.
 - **It only names a file; it never relaxes a check.** It runs before
   `validateFiles`, which judges the result by the same deploy rules as any
   other site, so drop never passes a site the API would refuse.
@@ -349,6 +354,21 @@ would name the whole folder. Matching
 **It lives in drop because drop is the only client that sends a project** (the
 CLI refuses a project folder, ship's `src/node/core/node-files.ts`). It moves
 to the SDK the day a second client sends one.
+
+## A failure that wasn't the files'
+
+`canRetry` is true in one case: the `error` phase because the platform couldn't
+be asked for its limits (offline, or an outage). The files were never judged, so
+`retry()` runs the same selection again and nobody chooses twice. It is told by
+the error's type: the client throws a `ShipError`, and a file or folder that
+can't be read never does. A consumer says whose fault it was from `canRetry`, in
+its own words.
+
+A selection is retried by calling its `Collect` again (`transfer.ts`), so a
+`Collect` reads afresh each time and never adds to what it returned before.
+
+**Refused: a verdict without the limits**, leaving the upload to fail instead.
+It moves the same failure to a later step, after more waiting.
 
 ## Prop Getters API
 

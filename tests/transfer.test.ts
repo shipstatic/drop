@@ -22,6 +22,15 @@ describe('filesIn', () => {
     expect(paths(await collect?.())).toEqual(['a.html', 'b.css']);
   });
 
+  it('reads the same selection again when asked again', async () => {
+    const [folder] = entryTree({ site: { 'index.html': '<html>' } });
+    const collect = filesIn(
+      clipboard({ items: [dataTransferItem({ entry: folder }), item('b.png')] }),
+    );
+    await collect?.();
+    expect(paths(await collect?.())).toEqual(['b.png', 'site/index.html']);
+  });
+
   it('is null for a transfer that carries no file', () => {
     expect(filesIn(clipboard({ items: [dataTransferItem({ kind: 'string' })] }))).toBeNull();
   });

@@ -145,6 +145,7 @@ describe('createMockDrop', () => {
     expect(() => drop.open()).not.toThrow();
     expect(drop.paste('')).toBe(false);
     expect(() => drop.reset()).not.toThrow();
+    expect(() => drop.retry()).not.toThrow();
     expect(drop.getFilesForUpload()).toEqual([]);
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pageIn } from '../src/page';
+import { pageIn, pageInTextFile } from '../src/page';
+import { file } from './fixtures/builders';
 
 const PAGE =
   '<!doctype html>\n<html>\n<head><title>Bake sale menu</title></head>\n<body><h1>Menu</h1></body>\n</html>';
@@ -62,7 +63,31 @@ describe('pageIn', () => {
     expect(page?.type).toBe('text/html');
   });
 
+  it('keeps the name its text came under', () => {
+    expect(pageIn(PAGE, 'menu.txt')?.name).toBe('menu.txt');
+  });
+
   it('is named index.html when it has no title', () => {
     expect(pageIn('<!doctype html><h1>Hi</h1>')?.name).toBe('index.html');
+  });
+});
+
+describe('pageInTextFile', () => {
+  it.each(['menu.txt', 'index.html.txt', 'MENU.TXT'])('finds the page in %s', async (name) => {
+    const page = await pageInTextFile(file(name, PAGE));
+    expect(page?.name).toBe(name);
+    expect(page?.webkitRelativePath).toBe('index.html');
+    expect(await page?.text()).toBe(PAGE);
+  });
+
+  it('finds none in a text file of words, nor in a file that is not text', async () => {
+    expect(await pageInTextFile(file('notes.txt', 'see you at 5'))).toBeNull();
+    expect(await pageInTextFile(file('notes.md', PAGE))).toBeNull();
+  });
+
+  it('names a file it cannot read', async () => {
+    const gone = file('menu.txt', PAGE);
+    gone.text = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
+    await expect(pageInTextFile(gone)).rejects.toThrow('menu.txt');
   });
 });

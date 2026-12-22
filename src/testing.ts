@@ -57,6 +57,7 @@ export function createMockDrop(overrides: Partial<DropReturn> = {}): DropReturn 
     sourceName: '',
     status: null,
     needsBuild: false,
+    canRetry: false,
 
     getDropzoneProps: (options?: DropzonePropsOptions) => ({
       onDragOver: noop,
@@ -78,6 +79,7 @@ export function createMockDrop(overrides: Partial<DropReturn> = {}): DropReturn 
     open: noop,
     paste: () => false,
     processFiles: async () => {},
+    retry: noop,
     reset: noop,
 
     validFiles,

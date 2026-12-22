@@ -64,6 +64,7 @@ Ship's SDK deploys files. It doesn't do the browser-side work of *getting* them:
 - **ZIP extraction**, off the main thread
 - **Path normalization** — the common directory prefix is stripped so `my-site/index.html` deploys as `index.html`
 - **A home page** — a site's only page is published as `index.html`, whatever its file is called
+- **A page saved as text** — one `.txt` file that holds an HTML page is published as that page
 - **Validation** against your live limits from `ship.getLimits()`, using Ship's own validator so client and server can never disagree
 - **React state** for the whole lifecycle
 
@@ -92,6 +93,7 @@ interface DropReturn {
   sourceName: string;      // ZIP, folder or file name, or a pasted page's title; '' for several loose files
   status: DropStatus | null;
   needsBuild: boolean;
+  canRetry: boolean;       // the platform couldn't be asked; the files are fine
 
   // Prop getters
   getDropzoneProps: (options?: { clickable?: boolean }) => { ... };
@@ -101,6 +103,7 @@ interface DropReturn {
   open: (mode?: PickerMode) => void;             // trigger a picker (default: folder)
   paste: (source: ClipboardEvent | string) => boolean; // see "Pasting"
   processFiles: (files: File[]) => Promise<void>; // advanced — see below
+  retry: () => void;                             // run the same selection again
   reset: () => void;
 
   getFilesForUpload: () => File[];  // raw Files for ship.deployments.upload()
@@ -190,6 +193,8 @@ if (!found) setMessage("That isn't a page. Copy all of its HTML and try again.")
 ## Validation
 
 Validation is **atomic**: if any file fails, every non-excluded file is marked `validation_failed` and nothing is deployable. Call `reset()` and start over.
+
+When `canRetry` is true, the files weren't the problem: the platform couldn't be reached to ask what it accepts. `retry()` runs the same selection again, so nobody has to choose their files twice.
 
 Empty files (0 bytes) are `excluded` with a warning rather than failing the deploy.
 

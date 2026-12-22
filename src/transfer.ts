@@ -8,7 +8,10 @@ import { traverseFileTree, UNREADABLE_FILES } from './entries';
 import { setRelativePath } from './files';
 import { pageIn } from './page';
 
-/** How a selection's files arrive: at once, or after its folders are read. */
+/**
+ * How a selection's files arrive: at once, or after its folders are read. Each
+ * call reads them again, which is what lets a selection be retried.
+ */
 export type Collect = () => Promise<File[]>;
 
 /**
@@ -19,7 +22,7 @@ export type Collect = () => Promise<File[]>;
  * `Collect` this returns.
  */
 export function filesIn(transfer: DataTransfer): Collect | null {
-  const files: File[] = [];
+  const loose: File[] = [];
   const folders: FileSystemEntry[] = [];
   let unreadable = false;
 
@@ -39,18 +42,19 @@ export function filesIn(transfer: DataTransfer): Collect | null {
     if (file) {
       // Root files carry their own name as path, matching traverseFileTree
       setRelativePath(file, file.name);
-      files.push(file);
+      loose.push(file);
     } else {
       unreadable = true;
     }
   }
 
-  if (folders.length === 0 && files.length === 0 && !unreadable) return null;
+  if (folders.length === 0 && loose.length === 0 && !unreadable) return null;
 
   // Read whole or refused: an item that gave neither a folder nor a file fails
   // the selection rather than leaving its siblings to deploy without it.
   return async () => {
     if (unreadable) throw new Error(UNREADABLE_FILES);
+    const files = [...loose];
     await Promise.all(folders.map((folder) => traverseFileTree(folder, files, folder.name)));
     return files;
   };

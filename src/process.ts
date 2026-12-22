@@ -16,6 +16,7 @@ import {
   type ValidatableFile,
 } from '@shipstatic/types';
 import { applyStatus, createProcessedFile, filePath, siteFiles, stripCommonPrefix } from './files';
+import { pageInTextFile } from './page';
 import { projectSource } from './source';
 import type { DropStatus, ProcessedFile } from './types';
 import { extractZipToFiles, isZipFile } from './zip';
@@ -116,13 +117,17 @@ export async function processFiles(
   try {
     sourceName = detectSourceName(input);
 
-    // Step 1: a lone ZIP is extracted; ZIPs among several files stay as files
+    // Step 1: a lone ZIP is extracted, and a lone text file that holds a page
+    // is that page; among several files, each stays the file it is. A text file
+    // too big to publish is not read, only refused.
     let files: File[];
     if (input.length === 1 && isZipFile(input[0])) {
       onStatus?.({ title: 'Extracting...', details: `Extracting ${input[0].name}...` });
       const { files: extracted, errors } = await extractZipToFiles(input[0]);
       if (errors.length > 0) console.warn('ZIP extraction errors:', errors);
       files = extracted;
+    } else if (input.length === 1 && input[0].size <= limits.maxFileSize) {
+      files = [(await pageInTextFile(input[0])) ?? input[0]];
     } else {
       files = input;
     }

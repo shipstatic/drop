@@ -200,6 +200,35 @@ describe('processFiles — entry point', () => {
   });
 });
 
+describe('processFiles — a lone text file', () => {
+  const PAGE = '<!doctype html><title>Menu</title><h1>Hi</h1>';
+
+  it('publishes the page it holds, under the name the person gave the file', async () => {
+    const outcome = await run([file('index.html.txt', PAGE)]);
+    expect(outcome.phase).toBe('ready');
+    expect(outcome.sourceName).toBe('index.html.txt');
+    expect(outcome.files.map((f) => [f.path, f.file.name])).toEqual([
+      ['index.html', 'index.html.txt'],
+    ]);
+  });
+
+  it('stays a text file beside other files, or when it holds no page', async () => {
+    const beside = await run([file('index.html', '<html>'), file('page.txt', PAGE)]);
+    expect(beside.files.map((f) => f.path)).toEqual(['index.html', 'page.txt']);
+
+    const words = await run([file('notes.txt', 'see you at 5')]);
+    expect(words.phase).toBe('error');
+    expect(words.files.map((f) => f.path)).toEqual(['notes.txt']);
+  });
+
+  it('is refused for its size without being read', async () => {
+    const huge = file('menu.txt', PAGE);
+    huge.text = () => Promise.reject(new Error('read'));
+    const outcome = await processFiles([huge], { limits: { ...GENEROUS_LIMITS, maxFileSize: 10 } });
+    expect(outcome.status.title).toBe("Can't publish this");
+  });
+});
+
 describe('processFiles — junk filtering', () => {
   it('drops junk files and keeps real ones', async () => {
     const outcome = await run([
