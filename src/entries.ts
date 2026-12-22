@@ -12,11 +12,11 @@ import { unreadable } from '@shipstatic/ship';
 import { setRelativePath } from './files';
 
 /**
- * What a person is told when a dropped item gives neither a folder nor a file,
- * which leaves no name to give.
+ * What a person is told when something they dropped or pasted gives neither a
+ * folder nor a file, which leaves no name to give.
  */
-export const UNREADABLE_DROP =
-  "We couldn't read everything you dropped. Make sure the files are on this computer, then try again.";
+export const UNREADABLE_FILES =
+  "We couldn't read all the files. Make sure they're on this computer, then try again.";
 
 /** A read that either succeeds or fails naming what could not be read. */
 async function readOrRefuse<T>(path: string, read: () => Promise<T>): Promise<T> {

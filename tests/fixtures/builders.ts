@@ -296,6 +296,30 @@ export function dropEvent(
   } as unknown as React.DragEvent;
 }
 
+/** What a paste carries: items, and the text beside them. */
+export function clipboard(
+  options: { items?: DataTransferItem[]; text?: string } = {},
+): DataTransfer {
+  const { items = [], text = '' } = options;
+  return {
+    items,
+    getData: (type: string) => (type === 'text/plain' ? text : ''),
+  } as unknown as DataTransfer;
+}
+
+/** A paste event on `target`, the page itself unless told otherwise. */
+export function pasteEvent(
+  clipboardData: DataTransfer | null,
+  target: EventTarget = document.body,
+): ClipboardEvent {
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    clipboardData: { value: clipboardData },
+    target: { value: target },
+  });
+  return event as ClipboardEvent;
+}
+
 /** A React ChangeEvent for the hidden file input, with a settable `value`. */
 export function inputChangeEvent(files: File[]): React.ChangeEvent<HTMLInputElement> {
   let value = files.length > 0 ? `C:\\fakepath\\${files[0].name}` : '';

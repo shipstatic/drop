@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DropReturn, PickerMode } from '../src/useDrop';
 import { useDrop } from '../src/useDrop';
 import {
+  clipboard,
   dataTransferItem,
   dirEntry,
   dropEvent,
@@ -12,6 +13,7 @@ import {
   fileAt,
   fileEntry,
   inputChangeEvent,
+  pasteEvent,
   READ_ENTRIES_BATCH_SIZE,
   shipStub,
   unreadableFileEntry,
@@ -336,7 +338,7 @@ describe('onDrop', () => {
     expect(result.current.status).toEqual({
       title: "Couldn't prepare the files",
       details:
-        "We couldn't read everything you dropped. Make sure the files are on this computer, then try again.",
+        "We couldn't read all the files. Make sure they're on this computer, then try again.",
     });
   });
 
@@ -552,7 +554,75 @@ describe('open', () => {
  * handler writes for a root file — so both arrive at the same pipeline with the
  * same paths, and every rule downstream is source-blind.
  */
-describe('a picked file set deploys identically to a dropped one', () => {
+describe('paste', () => {
+  const PAGE = '<!doctype html><title>Bake sale menu</title><h1>Menu</h1>';
+
+  it('takes a page from text, shown by its title and published as index.html', async () => {
+    const { result } = setup();
+    await act(async () => {
+      expect(result.current.paste(PAGE)).toBe(true);
+    });
+
+    expect(result.current.phase).toBe('ready');
+    expect(result.current.sourceName).toBe('Bake sale menu');
+    expect(result.current.validFiles.map((f) => f.path)).toEqual(['index.html']);
+    expect(result.current.getFilesForUpload()[0].webkitRelativePath).toBe('index.html');
+  });
+
+  it.each(['backup.zip', 'setup.exe', 'a/b.html'])(
+    'reads a page titled "%s" as a page, not as a file of that name',
+    async (title) => {
+      const { result } = setup();
+      await act(async () => {
+        result.current.paste(`<!doctype html><title>${title}</title>`);
+      });
+
+      expect(result.current.phase).toBe('ready');
+      expect(result.current.sourceName).toBe(title);
+      expect(result.current.validFiles.map((f) => f.path)).toEqual(['index.html']);
+    },
+  );
+
+  it('takes the event, so the browser does nothing more with it', async () => {
+    const { result } = setup();
+    const event = pasteEvent(clipboard({ text: PAGE }));
+    await act(async () => {
+      expect(result.current.paste(event)).toBe(true);
+    });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(result.current.phase).toBe('ready');
+  });
+
+  it.each([
+    ['words', clipboard({ text: 'see you at 5' })],
+    ['an empty clipboard', clipboard()],
+    ['no clipboard at all', null],
+  ])('leaves a paste of %s alone, and the current files too', async (_what, data) => {
+    const { result } = setup();
+    await act(async () => {
+      result.current.paste(PAGE);
+    });
+    const event = pasteEvent(data);
+    await act(async () => {
+      expect(result.current.paste(event)).toBe(false);
+    });
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(result.current.sourceName).toBe('Bake sale menu');
+  });
+
+  it.each(['input', 'textarea'])('leaves a paste into an %s to it', (tag) => {
+    const { result } = setup();
+    const event = pasteEvent(clipboard({ text: PAGE }), document.createElement(tag));
+
+    expect(result.current.paste(event)).toBe(false);
+    expect(event.defaultPrevented).toBe(false);
+    expect(result.current.phase).toBe('idle');
+  });
+});
+
+describe('a file set deploys identically, dropped, picked or pasted', () => {
   // Fresh Files per run: `stripCommonPrefix` mutates `webkitRelativePath`, so
   // reusing instances would let the first run decide the second's paths.
   const flatSite = () => [
@@ -591,10 +661,20 @@ describe('a picked file set deploys identically to a dropped one', () => {
     return observable(result.current);
   };
 
+  const paste = async (files: File[]) => {
+    const { result } = setup();
+    const items = files.map((f) => dataTransferItem({ asFile: f }));
+    await act(async () => {
+      result.current.paste(pasteEvent(clipboard({ items })));
+    });
+    return observable(result.current);
+  };
+
   it('agrees on loose web files', async () => {
     const picked = await pick(flatSite());
 
     expect(picked).toEqual(await drop(flatSite()));
+    expect(picked).toEqual(await paste(flatSite()));
     expect(picked.deployPaths).toEqual(['index.html', 'style.css']);
     expect(picked.uploadPaths).toEqual(['index.html', 'style.css']);
   });
@@ -606,6 +686,7 @@ describe('a picked file set deploys identically to a dropped one', () => {
     const picked = await pick(archive());
 
     expect(picked).toEqual(await drop(archive()));
+    expect(picked).toEqual(await paste(archive()));
     expect(picked.sourceName).toBe('my-site');
     expect(picked.deployPaths).toEqual(['assets/app.js', 'index.html']);
   });
@@ -621,6 +702,7 @@ describe('a picked file set deploys identically to a dropped one', () => {
     // downstream of BOTH entry points. Drag-and-drop ignores `accept` outright,
     // so any divergence here would be a rule the two paths did not share.
     expect(picked).toEqual(await drop(withExe()));
+    expect(picked).toEqual(await paste(withExe()));
     expect(picked.phase).toBe('error');
     expect(picked.status?.details).toContain('setup.exe');
   });
@@ -651,6 +733,13 @@ describe('a picked file set deploys identically to a dropped one', () => {
     });
 
     expect(picked).toEqual(observable(result.current));
+
+    const pasted = setup().result;
+    const [again] = entryTree({ 'my-app': project });
+    await act(async () => {
+      pasted.current.paste(pasteEvent(clipboard({ items: [dataTransferItem({ entry: again })] })));
+    });
+    expect(picked).toEqual(observable(pasted.current));
     expect(picked.needsBuild).toBe(true);
     expect(picked.deployPaths).toEqual(['.gitignore', 'package.json', 'src/main.ts']);
   });
@@ -660,6 +749,7 @@ describe('a picked file set deploys identically to a dropped one', () => {
     const picked = await pick(noEntry());
 
     expect(picked).toEqual(await drop(noEntry()));
+    expect(picked).toEqual(await paste(noEntry()));
     expect(picked.phase).toBe('error');
   });
 });

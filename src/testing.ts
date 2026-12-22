@@ -76,6 +76,7 @@ export function createMockDrop(overrides: Partial<DropReturn> = {}): DropReturn 
     }),
 
     open: noop,
+    paste: () => false,
     processFiles: async () => {},
     reset: noop,
 

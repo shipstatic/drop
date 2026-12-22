@@ -3,7 +3,7 @@
  */
 import { unreadable } from '@shipstatic/ship';
 import { type Unzipped, unzip } from 'fflate';
-import { setRelativePath } from './files';
+import { filePath, setRelativePath } from './files';
 
 export interface ZipExtractionResult {
   /** Extracted files as regular File objects */
@@ -105,6 +105,6 @@ export function isZipFile(file: File): boolean {
   return (
     file.type === 'application/zip' ||
     file.type === 'application/x-zip-compressed' ||
-    file.name.toLowerCase().endsWith('.zip')
+    filePath(file).toLowerCase().endsWith('.zip')
   );
 }

@@ -63,7 +63,7 @@ export function toValidatable(file: ProcessedFile): ValidatableFile {
   return { name: file.path, size: file.size };
 }
 
-/** A friendly name for whatever the user dropped. */
+/** The one name of what was chosen. Several loose files have none. */
 export function detectSourceName(files: File[]): string {
   if (files.length === 0) return '';
 
@@ -72,7 +72,8 @@ export function detectSourceName(files: File[]): string {
 
   // A folder drop/selection carries its root in webkitRelativePath
   const path = first.webkitRelativePath || '';
-  return path.includes('/') ? path.split('/')[0] : first.name;
+  if (path.includes('/')) return path.split('/')[0];
+  return files.length === 1 ? first.name : '';
 }
 
 function failure(params: {

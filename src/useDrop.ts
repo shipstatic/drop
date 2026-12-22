@@ -16,9 +16,8 @@
 import type { Ship } from '@shipstatic/ship';
 import { FileValidationStatus, WEB_FILE_ACCEPT } from '@shipstatic/types';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { traverseFileTree, UNREADABLE_DROP } from './entries';
-import { setRelativePath } from './files';
 import { CANT_DEPLOY, COULDNT_PREPARE, processFiles as runPipeline } from './process';
+import { type Collect, filesIn, pasteIn } from './transfer';
 import type { DropPhase, DropStatus, ProcessedFile } from './types';
 
 export interface DropOptions {
@@ -72,6 +71,15 @@ export interface DropInputProps {
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
+/**
+ * What `paste()` reads: the paste event, or text a button read off the clipboard.
+ */
+export type PasteSource = ClipboardEvent | React.ClipboardEvent | string;
+
+/** A field takes its own pastes. */
+const isField = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea'));
+
 export interface DropReturn {
   /** Current phase of the lifecycle */
   phase: DropPhase;
@@ -85,7 +93,7 @@ export interface DropReturn {
   hasError: boolean;
   /** All processed files */
   files: ProcessedFile[];
-  /** Friendly name of what was dropped (ZIP name, folder name, or filename) */
+  /** The one name of what was chosen: the ZIP, the folder, the file, or the pasted page's title */
   sourceName: string;
   /** Current status for display */
   status: DropStatus | null;
@@ -109,6 +117,12 @@ export interface DropReturn {
 
   /** Programmatically trigger a picker (default: the folder picker) */
   open: (mode?: PickerMode) => void;
+  /**
+   * Take a paste: files, folders and ZIPs as a drop would, or the page in
+   * copied text. Answers whether there was something to publish; with nothing,
+   * the paste is left alone.
+   */
+  paste: (source: PasteSource) => boolean;
   /** Process files directly (advanced — loses folder traversal) */
   processFiles: (files: File[]) => Promise<void>;
   /** Reset state and clear all files */
@@ -170,9 +184,10 @@ export function useDrop({ ship }: DropOptions): DropReturn {
   const getFilesForUpload = useCallback(() => validFiles.map((f) => f.file), [validFiles]);
 
   // One selection, start to finish. `collect` is how its files arrive: at once
-  // from a picker, or after a dropped folder has been read.
+  // from a picker or a pasted page, or after a dropped or pasted folder has been
+  // read.
   const prepare = useCallback(
-    async (collect: () => Promise<File[]>) => {
+    async (collect: Collect) => {
       if (runRef.current) {
         console.warn('File processing already in progress. Ignoring duplicate call.');
         return;
@@ -254,6 +269,19 @@ export function useDrop({ ship }: DropOptions): DropReturn {
     [prepare],
   );
 
+  const paste = useCallback(
+    (source: PasteSource): boolean => {
+      const isText = typeof source === 'string';
+      if (!isText && isField(source.target)) return false;
+      const collect = pasteIn(isText ? source : (source.clipboardData ?? ''));
+      if (!collect) return false;
+      if (!isText) source.preventDefault();
+      void prepare(collect);
+      return true;
+    },
+    [prepare],
+  );
+
   const reset = useCallback(() => {
     runRef.current?.abort();
     runRef.current = null;
@@ -276,47 +304,10 @@ export function useDrop({ ship }: DropOptions): DropReturn {
       e.preventDefault();
       setState((prev) => (prev.isDragging ? { ...prev, isDragging: false } : prev));
 
-      const files: File[] = [];
-      const directories: { entry: FileSystemEntry; path: string }[] = [];
-      let unreadable = false;
-
-      // The drag data is only valid synchronously: the browser invalidates it
-      // at the first await, so every entry is captured here and the folders are
-      // read afterwards, inside the run.
-      for (const item of Array.from(e.dataTransfer.items)) {
-        if (item.kind !== 'file') continue;
-        let entry: FileSystemEntry | null | undefined;
-        try {
-          entry = item.webkitGetAsEntry?.();
-        } catch {
-          // The file itself, below, is the fallback.
-        }
-        if (entry?.isDirectory) {
-          directories.push({ entry, path: entry.name });
-          continue;
-        }
-        const file = item.getAsFile();
-        if (file) {
-          // Root files carry their own name as path, matching traverseFileTree
-          setRelativePath(file, file.name);
-          files.push(file);
-        } else {
-          unreadable = true;
-        }
-      }
-
       // A drop that carries no files is not a selection, and leaves the
       // current one alone.
-      if (directories.length === 0 && files.length === 0 && !unreadable) return;
-
-      // A drop is read whole or refused, as a dropped folder is: an item that
-      // gave neither a folder nor a file fails the run rather than leaving
-      // its siblings to deploy without it.
-      await prepare(async () => {
-        if (unreadable) throw new Error(UNREADABLE_DROP);
-        await Promise.all(directories.map((d) => traverseFileTree(d.entry, files, d.path)));
-        return files;
-      });
+      const collect = filesIn(e.dataTransfer);
+      if (collect) await prepare(collect);
     },
     [prepare],
   );
@@ -386,6 +377,7 @@ export function useDrop({ ship }: DropOptions): DropReturn {
     getInputProps,
 
     open,
+    paste,
     processFiles,
     reset,
 

@@ -34,12 +34,13 @@ describe('detectSourceName', () => {
     expect(detectSourceName([fileAt('dist/index.html'), fileAt('dist/app.js')])).toBe('dist');
   });
 
-  it('uses the filename for loose files', () => {
+  it('uses the filename for one loose file', () => {
     expect(detectSourceName([file('index.html')])).toBe('index.html');
   });
 
-  it('does not treat a ZIP among several files as an archive', () => {
-    expect(detectSourceName([file('a.zip', '', 'application/zip'), file('b.html')])).toBe('a.zip');
+  it('has no one name for several loose files, a ZIP among them or not', () => {
+    expect(detectSourceName([file('a.html'), file('b.css')])).toBe('');
+    expect(detectSourceName([file('a.zip', '', 'application/zip'), file('b.html')])).toBe('');
   });
 
   it('is empty for no files', () => {

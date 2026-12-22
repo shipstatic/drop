@@ -143,6 +143,7 @@ describe('createMockDrop', () => {
     expect(() => dropzone.onClick?.()).not.toThrow();
     expect(() => drop.getInputProps().onChange(event)).not.toThrow();
     expect(() => drop.open()).not.toThrow();
+    expect(drop.paste('')).toBe(false);
     expect(() => drop.reset()).not.toThrow();
     expect(drop.getFilesForUpload()).toEqual([]);
   });

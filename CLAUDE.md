@@ -22,7 +22,7 @@ own (see "Status Values").
 
 ## Architecture
 
-Nine flat modules, no barrel directories, one file per concern:
+Eleven flat modules, no barrel directories, one file per concern:
 
 ```
 src/
@@ -30,6 +30,8 @@ src/
 ├── useDrop.ts    # The hook: React state, DOM events, prop getters
 ├── process.ts    # THE PIPELINE: pure, no React, no Ship instance
 ├── source.ts     # What a project sent for building carries (.gitignore read as git does)
+├── transfer.ts   # What a drop or a paste carries: DataTransfer → files
+├── page.ts       # The page inside copied text
 ├── entries.ts    # FileSystemEntry traversal: the one un-fakeable collaborator
 ├── files.ts      # File ↔ ProcessedFile + the path rules
 ├── zip.ts        # ZIP extraction (fflate) + path sanitization
@@ -337,7 +339,7 @@ would name the whole folder. Matching
   CRA. The three names that ARE left out are never project content.
 - **Skipping ignored folders during the traversal.** The traversal skips only
   `node_modules`, for speed; the rule lives once in `projectSource`, and "a
-  picked file set deploys identically to a dropped one" holds it.
+  file set deploys identically, dropped, picked or pasted" holds it.
 - **Reading git's index, `.git/info/exclude` or a global excludes file.** A
   file committed despite `.gitignore` is left out, and the build names it; a
   clean copy carries neither of the others.
@@ -366,6 +368,41 @@ to the SDK the day a second client sends one.
 
 `getDropzoneProps()` handles `webkitGetAsEntry` internally for folder
 traversal; a manual `processFiles()` caller loses it.
+
+### A paste is a drop from the keyboard
+
+**Drop decides what was given; the consumer decides where, when and in which
+words.** `paste(source)` takes a paste event, or text a button read off the
+clipboard, and answers whether there was something to publish. When there was,
+it takes the event and starts a run; when there wasn't, the event and the
+current files are left alone.
+
+| Pasted | What happens |
+|---|---|
+| Files, folders, a ZIP | Read by `filesIn` (`transfer.ts`), the code a drop is read by, so the verdict is the same |
+| Text that is a page, or a code block or an answer holding one | The page is published as `index.html` and shown by its `<title>` |
+| Files and text together | The files: a copied file brings its name along as text |
+| Words, a piece of HTML, an app's source | Nothing, and the answer is `false` |
+| Anything, into an `input`, a `textarea` or editable text | Nothing: the field keeps its paste |
+
+What counts as a page is `pageIn` (`page.ts`). A doctype at the start of a line
+opens one anywhere. `<html` with no doctype opens one only at the top of the
+text or of a code block, because an app's source (a layout component) holds it
+too. The page ends at its last `</html>`, so the words after it stay out.
+
+- **Read `items`, never `clipboardData.files` or `dataTransfer.files`**: a
+  folder is listed there as an entry that is no file.
+- **A button can only give text.** The browser's clipboard API holds no files,
+  so the string form exists for it, and copied files need the keyboard.
+- **The title is the File's name, and `webkitRelativePath` its path.** What a
+  file is, a ZIP included, is read from `filePath`, never from `File.name`: a
+  page titled "backup.zip" is a page.
+- **Refused: a listener of drop's own, or a prop getter.** A paste goes to
+  whatever has focus, usually the document, so the element a getter would
+  dress never hears it, and only the consumer knows when its page is ready for
+  one. A listener is one line.
+- **Refused: an explanation when nothing was found.** A key press needs
+  silence and a button needs an answer: the boolean serves both.
 
 ### The picker has a mode, so the mode is an argument
 
@@ -399,11 +436,11 @@ one list every web surface would otherwise invent. It biases what a file
 dialog shows first and **decides nothing**: every dialog offers an all-files
 escape, and drag and drop ignores `accept` outright.
 
-The verdict on any file is `validateFiles`, downstream of both entry points,
-so a picked `.exe` and a dropped `.exe` fail identically with the platform's
-message. `tests/useDrop-events.test.ts` ("a picked file set deploys
-identically to a dropped one") asserts phase, status, deploy paths,
-`webkitRelativePath` and source name are equal across both paths for loose
+The verdict on any file is `validateFiles`, downstream of every entry point,
+so a picked, a pasted and a dropped `.exe` fail identically with the platform's
+message. `tests/useDrop-events.test.ts` ("a file set deploys
+identically, dropped, picked or pasted") asserts phase, status, deploy paths,
+`webkitRelativePath` and source name are equal across all three for loose
 files, a ZIP, a blocked extension and a missing entry point.
 
 **Never read `accept` as authority.** It is an allowlist while the platform's
@@ -476,8 +513,8 @@ form, and the headings by their literal words.
 
 ## Key Gotchas
 
-- **`dataTransfer.items` must be read synchronously** in drop handlers; they
-  are gone after the first `await`. The hook collects every entry first, then
+- **`dataTransfer.items` must be read synchronously**, dropped or pasted; they
+  are gone after the first `await`. `filesIn` captures every entry first, then
   traverses. A manual `processFiles()` caller loses folder structure.
 - **Naming a file mutates its File object.** `siteFiles` and
   `stripCommonPrefix` return new `ProcessedFile`s but rewrite
@@ -490,9 +527,9 @@ form, and the headings by their literal words.
   unreadable folder entry: `We couldn't read "my-app/.gitignore". Make sure
   it's on this computer, then try again.` The sentence is Ship's
   (`unreadable`, imported), so a file that cannot be read is told the same way
-  dropped here as deployed from a terminal. A dropped item that gives neither a
-  folder nor a file, which leaves no name: "We couldn't read everything you
-  dropped. ..." Both under "Couldn't prepare the files"; `getAsFile()` stays
+  dropped here as deployed from a terminal. An item that gives neither a
+  folder nor a file, which leaves no name: "We couldn't read all the
+  files. ..." Both under "Couldn't prepare the files"; `getAsFile()` stays
   the fallback where it recovers the file. The folder picker fails the same
   way, at upload. Skipping would deploy a site
   without the file, or send a project without its `.gitignore` (and so with

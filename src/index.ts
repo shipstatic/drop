@@ -26,6 +26,7 @@ export type {
   DropOptions,
   DropReturn,
   DropzonePropsOptions,
+  PasteSource,
   PickerMode,
 } from './useDrop';
 export { useDrop } from './useDrop';

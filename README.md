@@ -89,7 +89,7 @@ interface DropReturn {
   hasError: boolean;       // phase === 'error'
   files: ProcessedFile[];
   validFiles: ProcessedFile[];  // only those that passed validation
-  sourceName: string;      // ZIP name, folder name, or filename
+  sourceName: string;      // ZIP, folder or file name, or a pasted page's title; '' for several loose files
   status: DropStatus | null;
   needsBuild: boolean;
 
@@ -99,6 +99,7 @@ interface DropReturn {
 
   // Actions
   open: (mode?: PickerMode) => void;             // trigger a picker (default: folder)
+  paste: (source: ClipboardEvent | string) => boolean; // see "Pasting"
   processFiles: (files: File[]) => Promise<void>; // advanced — see below
   reset: () => void;
 
@@ -163,7 +164,28 @@ An `<input>` is either a folder picker or a file picker, so each mode owns its o
 
 Wrap `open` in a handler rather than passing it by reference (`onClick={() => drop.open('files')}`): React hands a click handler a `MouseEvent`, which would otherwise arrive as the mode.
 
-**Selecting is not a second code path.** A picked file set — loose files or a ZIP — runs the identical pipeline as a dropped one, with the same paths, the same source name and the same verdict. The `accept` list is a *hint* that biases what the file dialog shows first; it decides nothing, since every dialog offers an all-files escape and drag & drop ignores `accept` outright. What files may be deployed is one rule, applied downstream of both entry points.
+### Pasting
+
+`paste` takes what was copied: files, folders and ZIPs as a drop would, or a page's HTML, which becomes the `index.html`. An AI tool's whole answer works too: the page inside it is found, and the words around it are left out.
+
+```tsx
+useEffect(() => {
+  const onPaste = (event: ClipboardEvent) => void drop.paste(event);
+  document.addEventListener('paste', onPaste);
+  return () => document.removeEventListener('paste', onPaste);
+}, [drop.paste]);
+```
+
+It answers whether there was something to publish. A paste with nothing in it is left alone, and so is one into an input, a textarea or editable text. Drop adds no listener of its own, because only your page knows when it is ready for one.
+
+A button passes the text itself, and can say so when there is no page in it. Browsers give a button only text, so copied files need the keyboard:
+
+```tsx
+const found = drop.paste(await navigator.clipboard.readText());
+if (!found) setMessage("That isn't a page. Copy all of its HTML and try again.");
+```
+
+**Selecting and pasting are not second code paths.** A picked or pasted file set runs the identical pipeline as a dropped one, with the same paths, the same source name and the same verdict. The `accept` list is a *hint* that biases what the file dialog shows first; it decides nothing, since every dialog offers an all-files escape and drag & drop ignores `accept` outright. What files may be deployed is one rule, applied downstream of every entry point.
 
 ## Validation
 
