@@ -149,6 +149,20 @@ describe('processFiles — entry point', () => {
     expect(outcome.status.warnings).toBeUndefined();
   });
 
+  it('leaves the choice between several pages to the person', async () => {
+    const outcome = await run([fileAt('menu.html', '<html>'), fileAt('about.html', '<html>')]);
+
+    expect(outcome.phase).toBe('error');
+    expect(outcome.files.map((f) => f.path)).toEqual(['menu.html', 'about.html']);
+  });
+
+  it('never renames a page of a project to be built', async () => {
+    const outcome = await run([fileAt('package.json', '{}'), fileAt('app.html', '<html>')]);
+
+    expect(outcome.needsBuild).toBe(true);
+    expect(outcome.files.map((f) => f.path)).toContain('app.html');
+  });
+
   it('rejects index.html that is not at the root of a built site', async () => {
     // No common prefix to strip here, so `docs/` survives and the entry point is
     // genuinely nested.

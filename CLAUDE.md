@@ -133,7 +133,8 @@ pnpm build                 # tsup (ESM + CJS + dts)
 ## Ship SDK Integration
 
 Drop delegates every algorithm it can to the SDK, and mocks none of them (they
-are pure functions):
+are pure functions). One rule about a site is its own ("The only page is the
+home page"):
 
 | Function | Purpose |
 |----------|---------|
@@ -154,6 +155,37 @@ test needs a cast.
 
 `formatFileSize` is NOT re-exported: every consumer already imports it from
 `@shipstatic/ship`, so a pass-through would be surface for nothing.
+
+### The only page is the home page
+
+**A site with one HTML file is published with that file as its `index.html`,
+whatever it is called** (`withHomePage` in `files.ts`). People are handed a
+`menu.html` and drop exactly that. It is the only page there is, so there is
+nothing to ask them and nothing for them to fix.
+
+| Dropped | Published |
+|---|---|
+| `menu.html`, alone or with images and styles beside it, loose, in a folder or in a ZIP | `menu.html` as `index.html`, the rest as they are |
+| Several pages, one of them `index.html` | As they are |
+| Several pages, none of them `index.html` | Refused: which one is the home page is the person's to say |
+| One page inside a folder, with files outside it | Refused: moving it would break its links to its neighbours |
+| A project to be built | Never renamed: the build makes the pages |
+
+- **It is drop's own rule, the one thing drop decides about a site that Ship
+  does not.** It belongs to people choosing files in a browser. The SDK, the
+  CLI and the API refuse a site with no `index.html` and say how to fix it,
+  which whoever writes the call can do. Don't move the rule into Ship.
+- **It only names a file; it never relaxes a check.** It runs before
+  `validateFiles`, which judges the result by the same deploy rules as any
+  other site, so drop never passes a site the API would refuse.
+- **Nothing is said about it**: no warning, no status. The person's own name
+  for the file stays in `sourceName` and on the raw File (`file.file.name`),
+  for a consumer to show; `path` and `name` are the published ones.
+- **Known limit, accepted**: a page that links to itself by its file name
+  (`menu.html#prices`) has a dead link once it is `index.html`.
+
+Held in `tests/files.test.ts` ("the home page") and `tests/process.test.ts`
+("entry point").
 
 ### The handoff contract
 
@@ -204,18 +236,9 @@ no `ClientError` type for the same reason (it renamed `DropStatus`).
 2. Extract ZIP if a SINGLE ZIP was dropped
 3. Detect unbuilt project (hasUnbuiltMarker) → needsBuild
 4. If needsBuild: keep the project's source (projectSource: no node_modules, .git or __MACOSX, nothing .gitignore lists), strip its common folder, and it is ready as it stands (the build decides the site and validates it)
-5. If a built site: set its junk aside and name its paths, common folder stripped (`siteFiles`, which is Ship's `sitePaths`), and name its only page `index.html`
+5. If a built site: set its junk aside and name its paths, common folder stripped (`siteFiles`, which is Ship's `sitePaths`), and name its only page `index.html` ("The only page is the home page")
 6. validateFiles against ship.getLimits() → ready/error: each file, then the site as a whole, its home page (index.html at its root) among them
 ```
-
-**A site's only page is its home page, whatever its file is called**
-(`withHomePage` in `files.ts`): a lone `.html` or `.htm` at the top is
-published as `index.html`, with nothing said about it, since the person's own
-name for it changes nothing they see. `sourceName` and the raw File keep that
-name for a consumer to show. **It is drop's rule and nobody else's**: a person
-with one file has nothing to fix, while the SDK, the CLI and the API refuse a
-site with no `index.html` and say how to fix it. Several pages, or one inside
-a folder, are left as they are and judged by the same deploy rules.
 
 ZIPs among several files are regular files. **A ZIP that cannot be opened
 is said to be that** ("We couldn't open site.zip. It may be damaged, or not a
