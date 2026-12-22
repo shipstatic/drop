@@ -63,6 +63,7 @@ Ship's SDK deploys files. It doesn't do the browser-side work of *getting* them:
 - **Folder drag & drop** via `webkitGetAsEntry`, traversed to exhaustion (`readEntries` returns at most 100 entries per call, so a naive reader truncates large folders)
 - **ZIP extraction**, off the main thread
 - **Path normalization** — the common directory prefix is stripped so `my-site/index.html` deploys as `index.html`
+- **A home page** — a site's only page is published as `index.html`, whatever its file is called
 - **Validation** against your live limits from `ship.getLimits()`, using Ship's own validator so client and server can never disagree
 - **React state** for the whole lifecycle
 

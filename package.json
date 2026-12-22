@@ -1,6 +1,6 @@
 {
   "name": "@shipstatic/drop",
-  "version": "2.17.2",
+  "version": "2.18.0-beta.0",
   "description": "Headless React hook that prepares files for ShipStatic deployments: drag and drop with folder support, ZIP extraction, path normalization, and validation.",
   "type": "module",
   "main": "./dist/index.cjs",

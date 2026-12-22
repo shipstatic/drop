@@ -136,6 +136,19 @@ describe('processFiles — entry point', () => {
     expect(outcome.status.title).toBe("Can't publish this");
   });
 
+  it.each([
+    ['dropped by itself', () => [file('menu.html', '<html>', 'text/html')], 'menu.html'],
+    ['in a ZIP', () => [zipOf({ 'menu.html': '<html>', 'style.css': 'p{}' }, 'sale.zip')], 'sale'],
+  ])('takes a site whose only page has another name: %s', async (_how, files, sourceName) => {
+    const outcome = await run(files());
+
+    expect(outcome.phase).toBe('ready');
+    expect(outcome.files.map((f) => f.path)).toContain('index.html');
+    expect(outcome.sourceName).toBe(sourceName);
+    // Nothing is said about it.
+    expect(outcome.status.warnings).toBeUndefined();
+  });
+
   it('rejects index.html that is not at the root of a built site', async () => {
     // No common prefix to strip here, so `docs/` survives and the entry point is
     // genuinely nested.
@@ -150,7 +163,11 @@ describe('processFiles — entry point', () => {
   });
 
   it('lists the missing home page beside the files it refuses', async () => {
-    const outcome = await run([fileAt('payload.exe', 'MZ'), fileAt('about.html', '<html>')]);
+    const outcome = await run([
+      fileAt('payload.exe', 'MZ'),
+      fileAt('about.html', '<html>'),
+      fileAt('menu.html', '<html>'),
+    ]);
 
     expect(outcome.status.details).toBe('2 things to fix');
     expect(outcome.status.errors).toEqual([

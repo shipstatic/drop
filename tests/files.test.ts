@@ -98,6 +98,40 @@ describe('stripCommonPrefix', () => {
   });
 });
 
+describe('siteFiles — the home page', () => {
+  const paths = (...given: string[]) =>
+    siteFiles(given.map((path) => createProcessedFile(fileAt(path)))).map((f) => f.path);
+
+  it.each(['menu.html', 'menu.htm', 'Index.HTML', 'My page (1).html'])(
+    'publishes the only page, %s, as index.html',
+    (name) => {
+      const [only] = siteFiles([createProcessedFile(file(name))]);
+      expect(only.path).toBe('index.html');
+      expect(only.name).toBe('index.html');
+      // Ship reads the path from the raw File; the name the person knows stays on it.
+      expect(only.file.webkitRelativePath).toBe('index.html');
+      expect(only.file.name).toBe(name);
+    },
+  );
+
+  it('leaves the files beside it as they are', () => {
+    expect(paths('sale/menu.html', 'sale/style.css', 'sale/img/cake.png')).toEqual([
+      'index.html',
+      'style.css',
+      'img/cake.png',
+    ]);
+  });
+
+  it('chooses nothing between several pages', () => {
+    expect(paths('menu.html', 'about.html')).toEqual(['menu.html', 'about.html']);
+    expect(paths('index.html', 'about.html')).toEqual(['index.html', 'about.html']);
+  });
+
+  it('leaves a page inside a folder, whose links are to its neighbours', () => {
+    expect(paths('pages/menu.html', 'style.css')).toEqual(['pages/menu.html', 'style.css']);
+  });
+});
+
 describe('siteFiles', () => {
   const site = (...paths: string[]) => paths.map((path) => createProcessedFile(fileAt(path)));
 

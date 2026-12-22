@@ -62,7 +62,7 @@ function published(file: ProcessedFile, path: string): ProcessedFile {
 
 /**
  * A built site's files under the paths they are published at, its junk set
- * aside.
+ * aside and its only page named as the home page.
  *
  * Which files are junk, and in what order that is decided against stripping
  * the common folder, is Ship's `sitePaths`: the one statement of it, so a
@@ -70,10 +70,25 @@ function published(file: ProcessedFile, path: string): ProcessedFile {
  */
 export function siteFiles(files: ProcessedFile[]): ProcessedFile[] {
   const paths = sitePaths(files.map((f) => f.path));
-  return files.flatMap((file, i) => {
-    const path = paths[i];
-    return path == null ? [] : [published(file, path)];
-  });
+  return withHomePage(
+    files.flatMap((file, i) => {
+      const path = paths[i];
+      return path == null ? [] : [published(file, path)];
+    }),
+  );
+}
+
+/**
+ * A site's only page is its home page, whatever its file is called: people
+ * drop the `menu.html` they were given, and there is no other page it could
+ * be. A page inside a folder keeps its path, since moving it would break its
+ * links to the files beside it.
+ */
+function withHomePage(files: ProcessedFile[]): ProcessedFile[] {
+  const pages = files.filter((f) => /\.html?$/i.test(f.path));
+  const [page] = pages;
+  if (pages.length !== 1 || page.path.includes('/')) return files;
+  return files.map((f) => (f === page ? published(f, 'index.html') : f));
 }
 
 /**

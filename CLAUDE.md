@@ -204,9 +204,18 @@ no `ClientError` type for the same reason (it renamed `DropStatus`).
 2. Extract ZIP if a SINGLE ZIP was dropped
 3. Detect unbuilt project (hasUnbuiltMarker) → needsBuild
 4. If needsBuild: keep the project's source (projectSource: no node_modules, .git or __MACOSX, nothing .gitignore lists), strip its common folder, and it is ready as it stands (the build decides the site and validates it)
-5. If a built site: set its junk aside and name its paths, common folder stripped (`siteFiles`, which is Ship's `sitePaths`)
+5. If a built site: set its junk aside and name its paths, common folder stripped (`siteFiles`, which is Ship's `sitePaths`), and name its only page `index.html`
 6. validateFiles against ship.getLimits() → ready/error: each file, then the site as a whole, its home page (index.html at its root) among them
 ```
+
+**A site's only page is its home page, whatever its file is called**
+(`withHomePage` in `files.ts`): a lone `.html` or `.htm` at the top is
+published as `index.html`, with nothing said about it, since the person's own
+name for it changes nothing they see. `sourceName` and the raw File keep that
+name for a consumer to show. **It is drop's rule and nobody else's**: a person
+with one file has nothing to fix, while the SDK, the CLI and the API refuse a
+site with no `index.html` and say how to fix it. Several pages, or one inside
+a folder, are left as they are and judged by the same deploy rules.
 
 ZIPs among several files are regular files. **A ZIP that cannot be opened
 is said to be that** ("We couldn't open site.zip. It may be damaged, or not a
